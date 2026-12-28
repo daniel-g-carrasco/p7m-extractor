@@ -22,7 +22,10 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import sys
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
+from importlib.machinery import PathFinder
 from pathlib import Path
 
 from p7m_extractor.core.verdict import FAILED, INDETERMINATE, INTEGRITY_ONLY, PASSED, Signer
@@ -43,13 +46,38 @@ class VerifyUnavailable(Exception):
     """The library that checks signatures is not installed."""
 
 
-def available() -> bool:
-    try:
-        import pyhanko.sign.validation.ades  # noqa: F401
-        import pyhanko.sign.validation.qualified.eutl_fetch  # noqa: F401
-    except ImportError:
-        return False
+def _module_exists(dotted_name: str) -> bool:
+    """True if dotted_name can be found without executing its __init__.py files."""
+    parts = dotted_name.split(".")
+    search_path = None
+    for idx, part in enumerate(parts):
+        full = ".".join(parts[: idx + 1])
+        if full in sys.modules:
+            mod = sys.modules[full]
+            if mod is None:
+                return False
+            if idx == len(parts) - 1:
+                return True
+            search_path = getattr(mod, "__path__", None)
+            if not search_path:
+                return False
+            continue
+        spec = PathFinder.find_spec(part, search_path)
+        if spec is None:
+            return False
+        if idx < len(parts) - 1:
+            search_path = spec.submodule_search_locations
+            if not search_path:
+                return False
     return True
+
+
+@lru_cache(maxsize=1)
+def available() -> bool:
+    return (
+        _module_exists("pyhanko.sign.validation.ades")
+        and _module_exists("pyhanko.sign.validation.qualified.eutl_fetch")
+    )
 
 
 def verify_file(path: Path, online: bool = True, lists_folder: Path | None = None,

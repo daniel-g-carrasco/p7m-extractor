@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import os
+import sys
 import tempfile
 import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import lru_cache
+from importlib.machinery import PathFinder
+
 from pathlib import Path
 
 from p7m_extractor.app.settings import Settings
@@ -20,14 +24,36 @@ class SignOutcome:
     error: str | None = None  # None = signed, "exists" = skipped, else error message
 
 
+def _module_exists(dotted_name: str) -> bool:
+    """True if dotted_name can be found without executing its __init__.py files."""
+    parts = dotted_name.split(".")
+    search_path = None
+    for idx, part in enumerate(parts):
+        full = ".".join(parts[: idx + 1])
+        if full in sys.modules:
+            mod = sys.modules[full]
+            if mod is None:
+                return False
+            if idx == len(parts) - 1:
+                return True
+            search_path = getattr(mod, "__path__", None)
+            if not search_path:
+                return False
+            continue
+        spec = PathFinder.find_spec(part, search_path)
+        if spec is None:
+            return False
+        if idx < len(parts) - 1:
+            search_path = spec.submodule_search_locations
+            if not search_path:
+                return False
+    return True
+
+
+@lru_cache(maxsize=1)
 def available() -> bool:
     """True when python-pkcs11 and pyHanko are installed in this environment."""
-    try:
-        import pkcs11  # noqa: F401
-        from pyhanko.sign import pkcs11 as _p11  # noqa: F401
-        return True
-    except ImportError:
-        return False
+    return _module_exists("pkcs11") and _module_exists("pyhanko.sign.pkcs11")
 
 
 def resolve_module(settings: Settings) -> str:
