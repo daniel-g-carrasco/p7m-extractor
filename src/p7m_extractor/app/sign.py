@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import os
+import tempfile
 import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 from p7m_extractor.app.settings import Settings
@@ -36,11 +38,42 @@ def resolve_module(settings: Settings) -> str:
     return os.environ.get("P7M_PKCS11_MODULE", "").strip()
 
 
+def _as_utc(dt: datetime) -> datetime:
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
+def _pick_signing_cert(session, *, now: datetime | None = None):
+    """Return (cert_id, common_name) for a currently valid Non-Repudiation cert."""
+    from asn1crypto import x509
+    from pkcs11 import Attribute, ObjectClass
+
+    check_time = _as_utc(now) if now is not None else datetime.now(timezone.utc)
+    found_inactive = False
+
+    for obj in session.get_objects({Attribute.CLASS: ObjectClass.CERTIFICATE}):
+        cert = x509.Certificate.load(obj[Attribute.VALUE])
+        ku = cert.key_usage_value.native if cert.key_usage_value else set()
+        if "non_repudiation" not in ku:
+            continue
+        not_before = _as_utc(cert.not_valid_before)
+        not_after = _as_utc(cert.not_valid_after)
+        if not (not_before <= check_time <= not_after):
+            found_inactive = True
+            continue
+        return obj[Attribute.ID], cert.subject.native.get("common_name", "Signer")
+
+    if found_inactive:
+        raise RuntimeError(
+            "Found a qualified signature (Non-Repudiation) certificate on card, "
+            "but it is expired or not yet valid."
+        )
+    raise RuntimeError("No qualified signature (Non-Repudiation) certificate found on card.")
+
+
 def _open_signer(pin: str, module_path: str):
     """Open a PKCS#11 session once and return (session, PKCS11Signer, signer_cn)."""
     import pkcs11
-    from asn1crypto import x509
-    from pkcs11 import Attribute, ObjectClass, TokenFlag
+    from pkcs11 import TokenFlag
     from pyhanko.sign.pkcs11 import PKCS11Signer, open_pkcs11_session
 
     if not module_path or not os.path.isfile(module_path):
@@ -62,19 +95,7 @@ def _open_signer(pin: str, module_path: str):
 
     session = open_pkcs11_session(module_path, slot_no=target_slot, user_pin=pin)
     try:
-        signing_cert_id = None
-        signer_cn = "Signer"
-
-        for obj in session.get_objects({Attribute.CLASS: ObjectClass.CERTIFICATE}):
-            cert = x509.Certificate.load(obj[Attribute.VALUE])
-            ku = cert.key_usage_value.native if cert.key_usage_value else set()
-            if "non_repudiation" in ku:
-                signing_cert_id = obj[Attribute.ID]
-                signer_cn = cert.subject.native.get("common_name", "Signer")
-                break
-
-        if signing_cert_id is None:
-            raise RuntimeError("No qualified signature (Non-Repudiation) certificate found on card.")
+        signing_cert_id, signer_cn = _pick_signing_cert(session)
 
         signer = PKCS11Signer(
             pkcs11_session=session,
@@ -95,7 +116,21 @@ def _sign_one(signer, input_path: Path, output_path: Path) -> None:
         detached=False,
         use_cades=True,
     )
-    output_path.write_bytes(signed_cms.dump())
+    data = signed_cms.dump()
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{output_path.name}.",
+        suffix=".tmp",
+        dir=output_path.parent,
+    )
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, output_path)
+    except Exception:
+        Path(tmp_name).unlink(missing_ok=True)
+        raise
 
 
 def sign_file(
@@ -134,6 +169,9 @@ def sign_files(
 ) -> tuple[str, list[SignOutcome]]:
     """Open one PKCS#11 session and sign all input_paths sequentially into .p7m files.
     Returns (signer_cn, outcomes). Safe to run on a worker thread."""
+    if not input_paths:
+        return "", []
+
     session, signer, signer_cn = _open_signer(pin, module_path)
     outcomes: list[SignOutcome] = []
     out_base = Path(output_dir) if output_dir is not None else None
@@ -161,8 +199,6 @@ def sign_files(
                     _sign_one(signer, src, dest)
                     outcome = SignOutcome(src, dest, None)
                 except Exception as exc:
-                    if dest.exists():
-                        dest.unlink(missing_ok=True)
                     outcome = SignOutcome(src, None, str(exc))
 
             outcomes.append(outcome)
