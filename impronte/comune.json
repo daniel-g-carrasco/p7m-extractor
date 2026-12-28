@@ -120,10 +120,6 @@
       "tests/test_tool_release_notes.py"
     ],
     [
-      "comune/tests/test_tool_flatpak_repo_files.py",
-      "tests/test_tool_flatpak_repo_files.py"
-    ],
-    [
       "comune/tests/test_tool_compile_po.py",
       "tests/test_tool_compile_po.py"
     ],
@@ -142,10 +138,6 @@
     [
       "comune/tools/release_notes.py",
       "tools/release_notes.py"
-    ],
-    [
-      "comune/tools/flatpak_repo_files.py",
-      "tools/flatpak_repo_files.py"
     ],
     [
       "comune/tools/compile_po.py",
@@ -315,12 +307,6 @@
       "baseline_version": "acdd9c633c210b328f0fa5cd4058f38b0f7317ee"
     },
     {
-      "source": "comune/tests/test_tool_flatpak_repo_files.py",
-      "target": "tests/test_tool_flatpak_repo_files.py",
-      "sha256": "abd2066c87038489a318a2af78194ace99da0a1e44f1c674e025fee5cf4854f4",
-      "baseline_version": "acdd9c633c210b328f0fa5cd4058f38b0f7317ee"
-    },
-    {
       "source": "comune/tests/test_tool_make_ico.py",
       "target": "tests/test_tool_make_ico.py",
       "sha256": "80b65868e9d560cb48ac749f7a033bafff7dabeafa431328f8f8965c42a6f048",
@@ -378,12 +364,6 @@
       "source": "comune/tools/compile_po.py",
       "target": "tools/compile_po.py",
       "sha256": "80470ac15f94301eb20af2d7555c54863831a2969d8bef1f6c8b01c02760e834",
-      "baseline_version": "acdd9c633c210b328f0fa5cd4058f38b0f7317ee"
-    },
-    {
-      "source": "comune/tools/flatpak_repo_files.py",
-      "target": "tools/flatpak_repo_files.py",
-      "sha256": "d9f499c15d0455787661582042cdf8b60bcd814c6840c6b9c10cd6dfa4c0ac96",
       "baseline_version": "acdd9c633c210b328f0fa5cd4058f38b0f7317ee"
     },
     {

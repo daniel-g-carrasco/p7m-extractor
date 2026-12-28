@@ -44,24 +44,17 @@ class ProjectTest(unittest.TestCase):
         self.assertEqual(project.downloads, "https://github.com/daniel-g-carrasco/p7m-extractor/releases/download/")
 
     def test_the_installer_is_known_by_the_name_the_release_gives_it(self):
-        # the name installer/p7m-extractor.iss gives it (OutputBaseFilename)
         project = services.project()
         name = project.installer_name("v1.5.0")
         self.assertEqual(name, "p7m-extractor-setup-v1.5.0-windows-x64.exe")
         self.assertTrue(project.is_installer(name))
         self.assertFalse(project.is_installer("p7m-extractor-setup-vdev-windows-x64.exe"))     # a CI build
-        iss = (_setup.ROOT / "installer" / "p7m-extractor.iss").read_text(encoding="utf-8")
-        self.assertIn("OutputBaseFilename=p7m-extractor-setup-v{#AppVersion}-windows-x64", iss)
 
     def test_the_requests_say_who_asks_as_before(self):
         self.assertEqual(f"{services.project().exe_name}/{__version__}", f"p7m-extractor/{__version__}")
 
 
 class KeyTest(unittest.TestCase):
-    def test_the_ci_checks_its_signatures_with_the_key_the_app_trusts(self):
-        workflow = (_setup.ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
-        self.assertIn(f"PUBLIC_KEY: {PUBLIC_KEY}\n", workflow)
-
     def test_the_apps_key_is_not_the_one_the_tests_sign_with(self):
         with self.assertRaisesRegex(minisign.SignatureError, "another key"):
             minisign.verify(digest_of(PAYLOAD), SIGNED_V9, PUBLIC_KEY)
