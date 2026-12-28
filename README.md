@@ -270,7 +270,7 @@ and no domain is involved. Submitting needs, in addition: a screenshot at
 release tag) and a copy of the manifest with a `type: git` source pinned to
 the release tag.
 
-The [site/](site/) folder is the project page, https://p7m.neistar.com,
+The [site/](site/) folder is the project page, https://p7m.neitela.com,
 deployed with Cloudflare Pages (repository connected, no build command,
 output directory `site`).
 

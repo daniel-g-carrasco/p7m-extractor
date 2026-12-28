@@ -28,6 +28,7 @@ from p7m_extractor.core import verdict
 from p7m_extractor.data.cms import BerError
 from p7m_extractor.i18n import _
 
+from .input_style import load_input_style
 from .style_values import (
     SIZE_DROP_AREA_PADDING, SIZE_RESULT_ROW_GAP, SIZE_UPDATE_CONTENT, SIZE_UPDATE_HEIGHT, SIZE_UPDATE_WIDTH, SPACE_L, SPACE_M, SPACE_S, SPACE_XL, SPACE_XS,
 )
@@ -1766,6 +1767,7 @@ def run_gui(argv, settings: Settings) -> int:
                 larger_system_font()
             _mark("startup")
             display = Gdk.Display.get_default()
+            load_input_style(display)
             bundle = getattr(sys, "_MEIPASS", None)
             if bundle:  # icons shipped inside the PyInstaller bundle
                 Gtk.IconTheme.get_for_display(display).add_search_path(

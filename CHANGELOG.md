@@ -4,6 +4,13 @@ What changes for the user from one version to the next. The notes of the
 versions up to 1.4.0 are on the
 [releases page](https://github.com/daniel-g-carrasco/p7m-extractor/releases).
 
+## [1.5.4] - 2026-12-29
+
+### Changed
+
+- The website link in P7M Extractor opens p7m.neitela.com.
+- The app loads the shared GTK style for input fields at startup.
+
 ## [1.5.3] - 2026-11-27
 
 ### Fixed

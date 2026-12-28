@@ -1,5 +1,12 @@
 # Note di versione
 
+## [1.5.4] - 2026-12-29
+
+### Modifiche
+
+- Il collegamento al sito in P7M Extractor apre p7m.neitela.com.
+- L'applicazione carica all'avvio lo stile GTK condiviso per i campi di inserimento.
+
 ## [1.5.3] - 2026-11-27
 
 ### Correzioni
