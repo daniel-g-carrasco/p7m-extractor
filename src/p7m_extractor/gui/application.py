@@ -266,8 +266,29 @@ def run_gui(argv, settings: Settings) -> int:
 
         threading.Thread(target=target, daemon=True).start()
 
-    def open_path(path):
-        open_uri(Path(path).as_uri())
+    def open_path(path, parent=None, on_error=None):
+        file_path = str(path)
+        uri = Path(file_path).as_uri()
+        if has_filedialog and hasattr(Gtk, "FileLauncher"):  # GTK >= 4.10
+            launcher = Gtk.FileLauncher.new(Gio.File.new_for_path(file_path))
+
+            def _on_done(obj, result):
+                try:
+                    obj.launch_finish(result)
+                except GLib.Error as err:
+                    try:
+                        Gio.AppInfo.launch_default_for_uri(uri, None)
+                    except GLib.Error:
+                        if on_error is not None:
+                            on_error(err.message or str(err))
+
+            launcher.launch(parent, None, _on_done)
+        else:
+            try:
+                open_uri(uri, parent)
+            except GLib.Error as err:
+                if on_error is not None:
+                    on_error(err.message or str(err))
 
     def available_size(parent):
         return sizing.available_size(parent, margin=SPACE_XL)
@@ -948,13 +969,23 @@ def run_gui(argv, settings: Settings) -> int:
 
         def open_error_log(self):
             paths = services.app_paths()
+
+            def _open(target):
+                open_path(
+                    target,
+                    self,
+                    lambda msg: self.show_banner(
+                        _("Could not open {path}: {error}").format(path=target, error=msg)
+                    ),
+                )
+
             if use_adw:
-                about_widgets.open_error_log(paths, open_path, self.show_banner)
+                about_widgets.open_error_log(paths, _open, self.show_banner)
                 return
             from p7m_extractor.app.errorlog import log_file
             path = log_file(paths.state)
             if path.is_file():
-                open_path(str(path))
+                _open(str(path))
             else:
                 self.show_banner(_("No errors have been recorded."))
 
