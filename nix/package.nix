@@ -1,7 +1,6 @@
 {
   lib,
   callPackage,
-  fetchFromGitHub,
   python3Packages,
   wrapGAppsHook4,
   gobject-introspection,
@@ -11,17 +10,12 @@
   gettext,
   withSignatureVerification ? true,
   bit4id ? callPackage ./bit4id.nix { },
-  src ? fetchFromGitHub {
-    owner = "dontlookherepls";
-    repo = "p7m-extractor-with-signature";
-    rev = "main";
-    hash = "sha256-yI52M2w0mrKuMNOXlWL7ShH+bC9ahgxilfUVGxPPdZo=";
-  },
+  src ? ../.,
 }:
 
 python3Packages.buildPythonApplication rec {
   pname = "p7m-extractor";
-  version = "unstable-2026-11-28";
+  version = "1.5.3";
 
   # The repo runs directly from bin/p7m-extractor + src/p7m_extractor without pyproject.toml
   format = "other";
@@ -100,17 +94,21 @@ python3Packages.buildPythonApplication rec {
 
     # Desktop entries, icons, AppStream metadata, and MIME info if present in data/
     if [ -d data ]; then
-      mkdir -p $out/share/applications $out/share/metainfo $out/share/mime/packages
+      mkdir -p $out/share/applications $out/share/metainfo
       find data -name "*.desktop" -exec cp {} $out/share/applications/ \;
       find data -name "*.metainfo.xml" -exec cp {} $out/share/metainfo/ \;
-      find data -name "*.xml" ! -name "*.metainfo.xml" -exec cp {} $out/share/mime/packages/ \;
+      mime_files=$(find data -name "*.xml" ! -name "*.metainfo.xml")
+      if [ -n "$mime_files" ]; then
+        mkdir -p $out/share/mime/packages
+        echo "$mime_files" | xargs cp -t $out/share/mime/packages/
+      fi
       if [ -d data/icons ]; then
         mkdir -p $out/share/icons
         cp -r data/icons/* $out/share/icons/
       fi
     fi
 
-    # Compile gettext translations if po/ contains .po files
+    # Compile gettext translations and expose them where i18n.py looks (PACKAGE_DIR.parent.parent/locale)
     if [ -d po ]; then
       for po_file in po/*.po; do
         [ -e "$po_file" ] || continue
@@ -118,6 +116,9 @@ python3Packages.buildPythonApplication rec {
         mkdir -p "$out/share/locale/$lang/LC_MESSAGES"
         msgfmt "$po_file" -o "$out/share/locale/$lang/LC_MESSAGES/p7m-extractor.mo"
       done
+      if [ -d "$out/share/locale" ]; then
+        ln -s "$out/share/locale" "$out/share/p7m-extractor/locale"
+      fi
     fi
 
     runHook postInstall
