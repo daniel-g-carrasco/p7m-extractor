@@ -13,7 +13,7 @@
   src ? ../.,
 }:
 
-python3Packages.buildPythonApplication rec {
+python3Packages.buildPythonApplication {
   pname = "p7m-extractor";
   version = "1.5.3";
 
