@@ -66,6 +66,7 @@ python3Packages.buildPythonApplication rec {
   dontWrapGApps = true;
   dontWrapPythonPrograms = true;
 
+  pythonMetadataCheckPhase = "true";
   preFixup = ''
     makeWrapperArgs+=(
       "''${gappsWrapperArgs[@]}"
